@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Início</title>
+<meta name="theme-color" content="#1E3A8A">
+<!-- Ícone provisório (uma casinha). O ícone para a tela do celular vem depois. -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+
+<style>
+/* =========================================================
+   1. CORES (as mesmas do Planejador, com o prefixo ini_)
+   ========================================================= */
+:root {
+  --ini_fundo: #F3F6FC;
+  --ini_cartao: #FFFFFF;
+  --ini_texto: #0E1A33;
+  --ini_suave: #5A6A86;
+  --ini_borda: #DDE4F0;
+  --ini_azul: #1D4ED8;
+  --ini_azul_forte: #1E3A8A;
+  --ini_azul_claro: #E3EBFB;
+  --ini_botao: #1D4ED8;
+  --ini_amarelo: #FFE81A;
+  --ini_texto_no_amarelo: #1F1A00;
+  --ini_vermelho: #B91C1C;
+}
+/* Tema escuro: automático (segue o celular) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-ini-tema="claro"]) {
+    --ini_fundo: #0A1324; --ini_cartao: #121F38; --ini_texto: #E7EEFA;
+    --ini_suave: #9AABC8; --ini_borda: #24355A; --ini_azul: #7FB0FF;
+    --ini_azul_claro: #1A2D52; --ini_botao: #2563EB; --ini_vermelho: #F87171;
+  }
+}
+/* Tema escuro escolhido à mão */
+:root[data-ini-tema="escuro"] {
+  --ini_fundo: #0A1324; --ini_cartao: #121F38; --ini_texto: #E7EEFA;
+  --ini_suave: #9AABC8; --ini_borda: #24355A; --ini_azul: #7FB0FF;
+  --ini_azul_claro: #1A2D52; --ini_botao: #2563EB; --ini_vermelho: #F87171;
+}
+
+/* =========================================================
+   2. ESTRUTURA E PEÇAS
+   ========================================================= */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.4;
+  background: var(--ini_fundo); color: var(--ini_texto);
+  -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ini_azul); outline-offset: 2px; }
+
+.ini_topo {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--ini_azul_forte); color: #fff;
+}
+.ini_topo h1 { margin: 0; font-size: 20px; }
+.ini_topo h1 span { color: var(--ini_amarelo); }
+.ini_botao_tema {
+  border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff;
+  border-radius: 999px; min-height: 40px; padding: 6px 12px; font-size: 14px; cursor: pointer;
+}
+.ini_faixa {
+  display: none; background: var(--ini_amarelo); color: var(--ini_texto_no_amarelo);
+  text-align: center; padding: 8px 12px; font-size: 14px; font-weight: 600;
+}
+.ini_faixa.ini_visivel { display: block; }
+.ini_tela {
+  max-width: 640px; margin: 0 auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+.ini_saudacao { font-size: 24px; margin: 8px 0 16px; }
+.ini_suave { color: var(--ini_suave); font-size: 14px; }
+.ini_vazio { text-align: center; padding: 60px 16px 32px; color: var(--ini_suave); }
+.ini_rodape { text-align: center; margin-top: 32px; }
+.ini_rodape p { margin: 8px 0; overflow-wrap: anywhere; }
+
+/* Os botões grandes: dois por linha */
+.ini_portas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ini_porta {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  min-height: 116px; padding: 14px 16px; border-radius: 14px;
+  background: var(--ini_cartao); border: 1px solid var(--ini_borda);
+  color: var(--ini_texto); text-decoration: none;
+}
+a.ini_porta:active { background: var(--ini_azul_claro); }
+.ini_porta_icone { font-size: 28px; line-height: 1.2; }
+.ini_porta strong { font-size: 18px; }
+.ini_porta_fechada { border-style: dashed; background: transparent; }
+
+.ini_botao {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 10px 16px; border-radius: 12px;
+  border: 0; background: var(--ini_botao); color: #fff; font-weight: 600; cursor: pointer;
+}
+.ini_botao:disabled { opacity: .6; }
+.ini_botao_largo { width: 100%; }
+.ini_botao_contorno { background: transparent; color: var(--ini_azul); border: 1.5px solid var(--ini_azul); }
+
+/* =========================================================
+   3. ENTRAR
+   ========================================================= */
+.ini_login { max-width: 400px; margin: 24px auto 0; }
+.ini_login h2 { text-align: center; margin: 12px 0 16px; }
+.ini_login form {
+  background: var(--ini_cartao); border: 1px solid var(--ini_borda);
+  border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+}
+.ini_campo { display: block; margin: 0 0 16px; }
+.ini_campo span { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.ini_entrada {
+  width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
+  border: 1.5px solid var(--ini_borda); background: var(--ini_cartao); color: var(--ini_texto);
+}
+.ini_entrada:focus { outline: none; border-color: var(--ini_azul); }
+.ini_erro { color: var(--ini_vermelho); font-weight: 600; margin: 10px 0 0; min-height: 1.4em; }
+</style>
+</head>
+<body>
+
+<header class="ini_topo">
+  <h1>Iníci<span>o</span></h1>
+  <button class="ini_botao_tema" id="ini_botao_tema" onclick="ini_trocarTema()">🌓 Automático</button>
+</header>
+<div class="ini_faixa" id="ini_offline" role="status">Sem internet</div>
+
+<!-- Aqui dentro o JavaScript desenha a tela atual -->
+<main class="ini_tela" id="ini_tela"><div class="ini_vazio">Carregando…</div></main>
+
+<!-- Biblioteca oficial do Supabase: a "ponte" entre o painel e o banco -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+"use strict";
+
+/* =========================================================
+   0. ENDEREÇOS
+   Os dois valores do Supabase são PÚBLICOS, iguais aos do
+   Planejador. Quem protege os dados são as regras (RLS).
+   A chave secreta (secret / service_role) NUNCA vem para cá.
+   ========================================================= */
+const ini_SUPABASE_URL = "https://tvkpgfmpfkwhnfvofusd.supabase.co";
+const ini_SUPABASE_CHAVE = "sb_publishable_hhJlrHpNXVbSAopHQ4oAQQ_gpbEJLQM";
+let ini_banco = null;
+
+// As portas da casa. Para mudar um botão, mude só aqui.
+// Finanças mora em outro site e tem login próprio (Google). Endereço vazio = botão "Falta o link".
+const ini_PORTAS = [
+  { nome: "Ateliê", icone: "🧵", endereco: "../atelie/" },
+  { nome: "Planejador", icone: "🗓️", endereco: "../planejador/" },
+  { nome: "Estudo", icone: "📖", endereco: "../estudo/" },
+  { nome: "Finanças", icone: "💰", endereco: "https://financas-thamires.netlify.app/" }
+];
+
+/* =========================================================
+   1. AJUDANTES
+   ========================================================= */
+const ini_estado = { tela: "carregando", email: "", mensagem: "" };
+
+// Protege contra textos que poderiam virar código na tela
+function ini_esc(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function ini_saudacao() {
+  const hora = new Date().getHours();
+  return hora >= 5 && hora < 12 ? "Bom dia!" : hora >= 12 && hora < 18 ? "Boa tarde!" : "Boa noite!";
+}
+
+/* =========================================================
+   2. TELAS
+   ========================================================= */
+function ini_ir(tela) {
+  ini_estado.tela = tela;
+  const telas = { login: ini_telaLogin, inicio: ini_telaInicio, erro: ini_telaErro };
+  document.getElementById("ini_tela").innerHTML = telas[tela]();
+}
+function ini_htmlPortas() {
+  return `<nav class="ini_portas" aria-label="Meus sistemas">${ini_PORTAS.map(p => p.endereco
+    ? `<a class="ini_porta" href="${ini_esc(p.endereco)}"><span class="ini_porta_icone" aria-hidden="true">${p.icone}</span><strong>${p.nome}</strong></a>`
+    : `<div class="ini_porta ini_porta_fechada"><span class="ini_porta_icone" aria-hidden="true">${p.icone}</span><strong>${p.nome}</strong><span class="ini_suave">Falta o link</span></div>`
+  ).join("")}</nav>`;
+}
+function ini_telaInicio() {
+  return `
+    <h2 class="ini_saudacao">${ini_saudacao()}</h2>
+    ${ini_htmlPortas()}
+    <footer class="ini_rodape">
+      <p class="ini_suave">${ini_esc(ini_estado.email)}</p>
+      <button class="ini_botao ini_botao_contorno" onclick="ini_sair()">Sair</button>
+      <p class="ini_suave">Sair daqui também sai da Costura, do Planejador e do Estudo neste navegador.</p>
+    </footer>`;
+}
+// Se a ponte com o banco falhar, as portas continuam abrindo
+function ini_telaErro() {
+  return `
+    <p><strong>Não consegui falar com o banco agora.</strong> Os botões continuam funcionando.</p>
+    ${ini_htmlPortas()}
+    <p><button class="ini_botao ini_botao_contorno ini_botao_largo" onclick="location.reload()">Tentar de novo</button></p>`;
+}
+
+/* =========================================================
+   3. ENTRAR E SAIR (a mesma conta dos outros três)
+   ========================================================= */
+function ini_telaLogin() {
+  return `
+    <section class="ini_login">
+      <h2>Entrar</h2>
+      <form onsubmit="event.preventDefault(); ini_entrar()">
+        <label class="ini_campo"><span>E-mail</span>
+          <input class="ini_entrada" id="ini_login_email" type="email" autocomplete="username" required value="${ini_esc(ini_estado.email)}"></label>
+        <label class="ini_campo"><span>Senha</span>
+          <input class="ini_entrada" id="ini_login_senha" type="password" autocomplete="current-password" required></label>
+        <button class="ini_botao ini_botao_largo" id="ini_login_botao" type="submit">Entrar</button>
+        <p class="ini_erro" role="alert">${ini_esc(ini_estado.mensagem)}</p>
+      </form>
+      <p class="ini_suave" style="text-align:center">É a mesma conta da Costura, do Planejador e do Estudo.</p>
+    </section>`;
+}
+async function ini_entrar() {
+  const email = document.getElementById("ini_login_email").value.trim();
+  const senha = document.getElementById("ini_login_senha").value;
+  const botao = document.getElementById("ini_login_botao");
+  ini_estado.email = email;
+  botao.disabled = true; // evita o toque duplo
+  botao.textContent = "Entrando…";
+  const { error } = await ini_banco.auth.signInWithPassword({ email, password: senha });
+  if (error) {
+    ini_estado.mensagem = !navigator.onLine ? "Sem internet. Tente de novo quando a conexão voltar."
+      : /invalid/i.test(error.message) ? "E-mail ou senha incorretos."
+      : "Não consegui entrar. Tente de novo.";
+    ini_ir("login");
+    return;
+  }
+  ini_estado.mensagem = "";
+  ini_ir("inicio");
+}
+async function ini_sair() {
+  // "local" = sai só neste aparelho (os outros continuam conectados)
+  try { await ini_banco.auth.signOut({ scope: "local" }); } catch (e) { /* segue para a tela de entrar */ }
+  ini_ir("login");
+}
+
+/* =========================================================
+   4. TEMA E INTERNET
+   ========================================================= */
+const ini_TEMAS = ["auto", "claro", "escuro"];
+const ini_NOME_TEMA = { auto: "🌓 Automático", claro: "☀️ Claro", escuro: "🌙 Escuro" };
+let ini_temaAtual = "auto";
+try { ini_temaAtual = localStorage.getItem("ini_tema") || "auto"; } catch (e) { /* sem memória */ }
+function ini_aplicarTema() {
+  document.documentElement.setAttribute("data-ini-tema", ini_temaAtual);
+  document.getElementById("ini_botao_tema").textContent = ini_NOME_TEMA[ini_temaAtual];
+}
+function ini_trocarTema() {
+  ini_temaAtual = ini_TEMAS[(ini_TEMAS.indexOf(ini_temaAtual) + 1) % ini_TEMAS.length];
+  try { localStorage.setItem("ini_tema", ini_temaAtual); } catch (e) { /* vale só agora */ }
+  ini_aplicarTema();
+}
+function ini_conferirInternet() {
+  document.getElementById("ini_offline").classList.toggle("ini_visivel", !navigator.onLine);
+}
+window.addEventListener("online", ini_conferirInternet);
+window.addEventListener("offline", ini_conferirInternet);
+
+/* =========================================================
+   5. COMEÇAR
+   ========================================================= */
+async function ini_comecar() {
+  ini_aplicarTema();
+  ini_conferirInternet();
+  try {
+    ini_banco = window.supabase.createClient(ini_SUPABASE_URL, ini_SUPABASE_CHAVE);
+    // Se você sair por outro sistema, o painel também volta para "Entrar"
+    ini_banco.auth.onAuthStateChange(evento => {
+      if (evento === "SIGNED_OUT" && ini_estado.tela === "inicio") ini_ir("login");
+    });
+    // Já existe um login guardado neste navegador (feito aqui ou em outro sistema)?
+    const { data, error } = await ini_banco.auth.getSession();
+    if (error && !data.session && !navigator.onLine) throw error;
+    if (data.session) ini_estado.email = data.session.user.email || "";
+    ini_ir(data.session ? "inicio" : "login");
+  } catch (erro) {
+    console.error("[ini] começar:", erro);
+    ini_ir("erro");
+  }
+}
+ini_comecar();
+</script>
+</body>
+</html>
