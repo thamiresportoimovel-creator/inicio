@@ -110,6 +110,37 @@ a.ini_porta:active { background: var(--ini_azul_claro); }
 .ini_botao_largo { width: 100%; }
 .ini_botao_contorno { background: transparent; color: var(--ini_azul); border: 1.5px solid var(--ini_azul); }
 
+a.ini_botao { text-decoration: none; }
+.ini_titulo {
+  font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--ini_suave); margin: 24px 4px 8px;
+}
+.ini_cartao {
+  background: var(--ini_cartao); border: 1px solid var(--ini_borda);
+  border-radius: 14px; padding: 12px 16px; margin-bottom: 10px; overflow-wrap: anywhere;
+}
+.ini_cartao p { margin: 2px 0; }
+.ini_espera { min-height: 190px; }
+.ini_atrasada { color: var(--ini_vermelho); font-weight: 600; }
+.ini_costura { border-left: 6px solid var(--ini_amarelo); }
+/* A PRÓXIMA coisa: o cartão azul, sempre um só */
+.ini_proxima {
+  background: #1E3A8A; color: #fff; border-radius: 18px; padding: 18px;
+  border-left: 6px solid var(--ini_amarelo); margin-bottom: 10px; overflow-wrap: anywhere;
+}
+.ini_proxima p { margin: 0 0 4px; }
+.ini_proxima .ini_passo { font-size: 22px; font-weight: 700; line-height: 1.25; margin: 4px 0 8px; }
+.ini_proxima .ini_atrasada { color: var(--ini_amarelo); }
+.ini_proxima .ini_botao { width: 100%; margin-top: 12px; background: var(--ini_amarelo); color: var(--ini_texto_no_amarelo); }
+.ini_proxima a:focus-visible { outline-color: #fff; }
+.ini_eagora { width: 100%; min-height: 64px; margin: 8px 0 4px; font-size: 20px; border-radius: 16px; }
+.ini_linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; }
+.ini_linha span:last-child { flex: none; }
+.ini_estudo + .ini_estudo { border-top: 1px solid var(--ini_borda); margin-top: 8px; padding-top: 8px; }
+.ini_link { border: 0; background: none; color: var(--ini_azul); font-weight: 600; min-height: 44px; padding: 0; cursor: pointer; }
+.ini_cartao .ini_urgencia { font-weight: 700; margin: 12px 0 2px; }
+.ini_cartao .ini_urgencia:first-child { margin-top: 0; }
+
 /* =========================================================
    3. ENTRAR
    ========================================================= */
@@ -165,10 +196,14 @@ const ini_PORTAS = [
   { nome: "Finanças", icone: "💰", endereco: "https://financas-thamires.netlify.app/" }
 ];
 
+// Portas diretas para uma tela do Planejador
+const ini_ENDERECO_AGORA = "../planejador/#eagora";
+const ini_ENDERECO_COMPRAS = "../planejador/#compras";
+
 /* =========================================================
    1. AJUDANTES
    ========================================================= */
-const ini_estado = { tela: "carregando", email: "", mensagem: "" };
+const ini_estado = { tela: "carregando", email: "", mensagem: "", revelado: "", comprasTodas: false };
 
 // Protege contra textos que poderiam virar código na tela
 function ini_esc(texto) {
@@ -196,7 +231,12 @@ function ini_htmlPortas() {
 function ini_telaInicio() {
   return `
     <h2 class="ini_saudacao">${ini_saudacao()}</h2>
+    <section id="ini_hoje" aria-label="Hoje">${ini_blocoHoje()}</section>
+    <a class="ini_botao ini_eagora" href="${ini_ENDERECO_AGORA}">⚡ E agora?</a>
+    <section id="ini_estudo" aria-label="Estudo">${ini_blocoEstudo()}</section>
+    <h2 class="ini_titulo">Entrar em</h2>
     ${ini_htmlPortas()}
+    <section id="ini_compras" aria-label="Compras">${ini_blocoCompras()}</section>
     <footer class="ini_rodape">
       <p class="ini_suave">${ini_esc(ini_estado.email)}</p>
       <button class="ini_botao ini_botao_contorno" onclick="ini_sair()">Sair</button>
@@ -209,6 +249,179 @@ function ini_telaErro() {
     <p><strong>Não consegui falar com o banco agora.</strong> Os botões continuam funcionando.</p>
     ${ini_htmlPortas()}
     <p><button class="ini_botao ini_botao_contorno ini_botao_largo" onclick="location.reload()">Tentar de novo</button></p>`;
+}
+
+/* =========================================================
+   2b. OS RESUMOS
+   O painel SÓ LÊ as "janelas" (views) dos outros sistemas.
+   Cada leitura é separada: se uma falhar, só aquele bloco avisa.
+   Valores possíveis: null = carregando; "falhou"; ou a lista.
+   Tudo fica só na memória: nada disto é guardado no navegador.
+   ========================================================= */
+const ini_VAZIO = { costura: null, tarefas: null, estudo: null, compras: null };
+const ini_dados = { ...ini_VAZIO };
+
+const ini_JANELAS = {
+  costura: () => ini_banco.from("cos_resumo").select("*"),
+  tarefas: () => ini_banco.from("plan_resumo").select("*").in("quando", ["hoje", "atrasada"]),
+  estudo: () => ini_banco.from("est_resumo").select("*"),
+  compras: () => ini_banco.from("plan_compras_resumo").select("nome, urgencia, tipo")
+};
+async function ini_ler(qual) {
+  try {
+    const demorou = new Promise((_, falhar) => setTimeout(() => falhar(new Error("demorou mais de 12 segundos")), 12000));
+    const { data, error } = await Promise.race([ini_JANELAS[qual](), demorou]);
+    if (error) throw error;
+    ini_dados[qual] = data;
+  } catch (erro) {
+    console.error(`[ini] ${qual}:`, erro);
+    ini_dados[qual] = "falhou";
+  }
+}
+let ini_lendo = false;
+async function ini_carregar() {
+  if (ini_lendo) return;
+  ini_lendo = true;
+  try {
+    // O bloco Hoje junta três janelas; as Compras não esperam por ele
+    await Promise.all([
+      Promise.all([ini_ler("costura"), ini_ler("tarefas"), ini_ler("estudo")]).then(() => { ini_desenhar("hoje"); ini_desenhar("estudo"); }),
+      ini_ler("compras").then(() => ini_desenhar("compras"))
+    ]);
+  } finally { ini_lendo = false; }
+}
+function ini_desenhar(bloco) {
+  if (ini_estado.tela !== "inicio") return;
+  const blocos = { hoje: ini_blocoHoje, estudo: ini_blocoEstudo, compras: ini_blocoCompras };
+  document.getElementById(`ini_${bloco}`).innerHTML = blocos[bloco]();
+}
+function ini_lista(qual) { return Array.isArray(ini_dados[qual]) ? ini_dados[qual] : []; }
+function ini_htmlFalha(texto) {
+  return `<div class="ini_cartao"><p>${texto} O resto continua funcionando.</p>
+    <button class="ini_link" onclick="ini_tentarDeNovo(this)">Tentar de novo</button></div>`;
+}
+function ini_tentarDeNovo(botao) { botao.disabled = true; botao.textContent = "Tentando…"; ini_carregar(); }
+
+/* ----- Tarefas especiais -----
+   A plan_resumo traz costura e estudo com um passo fixo ("Abrir o Ateliê").
+   O conteúdo de verdade vem da cos_resumo e da est_resumo; daqui só se usa a hora. */
+const ini_ESPECIAIS = { "Costurar encomendas": "costura", "Estudar inglês": "ingles", "Estudar Obi": "obi" };
+function ini_tarefasDe(quando) {
+  return ini_lista("tarefas").filter(t => t.quando === quando)
+    .sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
+}
+function ini_horaEspecial(qual) {
+  const t = ini_tarefasDe("hoje").find(x => ini_ESPECIAIS[x.tarefa] === qual);
+  return t ? t.hora.slice(0, 5) : "";
+}
+
+/* ----- Costura ----- */
+const ini_VERBOS = { cortar: "Cortar", costurar: "Costurar", acabamento: "Acabamento de" };
+function ini_encomendas() {
+  return ini_lista("costura").filter(e => e.situacao !== "entregue")
+    .sort((a, b) => (a.situacao === "pronto") - (b.situacao === "pronto") || (a.prazo || "9999").localeCompare(b.prazo || "9999"));
+}
+function ini_passoCostura(e) {
+  if (e.situacao === "pronto" || !e.proxima_peca) return "Tudo pronto, falta entregar";
+  return `${ini_VERBOS[e.proximo_passo] || e.proximo_passo} ${e.proxima_peca}`;
+}
+function ini_prazo(e) {
+  if (!e.prazo) return "sem prazo";
+  const hoje = new Date();
+  hoje.setHours(12, 0, 0, 0);
+  const dias = Math.round((new Date(e.prazo + "T12:00:00") - hoje) / 86400000);
+  const texto = dias < 0 ? `atrasada ${-dias} ${dias === -1 ? "dia" : "dias"}` : dias === 0 ? "entrega hoje" : dias === 1 ? "entrega amanhã" : `faltam ${dias} dias`;
+  return dias <= 3 ? `<span class="ini_atrasada">${texto}</span>` : texto;
+}
+function ini_cartaoEncomenda(e, primeira) {
+  const hora = primeira && ini_horaEspecial("costura");
+  const detalhes = `${ini_prazo(e)} · ${Number(e.pecas_prontas)} de ${Number(e.pecas_total)} prontas${hora ? ` · combinado às ${hora}` : ""}`;
+  if (!primeira) return `<div class="ini_cartao ini_costura"><p class="ini_suave">${ini_esc(e.cliente)}</p><p><strong>${ini_esc(ini_passoCostura(e))}</strong></p><p class="ini_suave">${detalhes}</p></div>`;
+  return `<div class="ini_proxima"><p>🧵 Encomenda: ${ini_esc(e.cliente)}</p>
+    <p class="ini_passo">👉 ${ini_esc(ini_passoCostura(e))}</p><p>${detalhes}</p>
+    <a class="ini_botao" href="../atelie/">Abrir no Ateliê</a></div>`;
+}
+
+/* ----- Tarefas ----- */
+function ini_cartaoTarefa(t, primeira) {
+  const total = Number(t.partes_total) || 0;
+  const quando = t.quando === "atrasada" ? `De ${t.dia.slice(8, 10)}/${t.dia.slice(5, 7)}` : t.hora.slice(0, 5);
+  const parei = t.onde_parei ? `<p>📍 Parei em: ${ini_esc(t.onde_parei)}</p>` : "";
+  if (!primeira) return `<div class="ini_cartao"><p class="ini_suave">${quando} · ${ini_esc(t.tarefa)}</p><p><strong>${ini_esc(t.proximo_passo)}</strong></p>${parei}</div>`;
+  return `<div class="ini_proxima"><p>${quando} · ${ini_esc(t.tarefa)}</p>
+    <p class="ini_passo">👉 ${ini_esc(t.proximo_passo)}</p>${parei}
+    ${total ? `<p>${Number(t.partes_prontas) || 0} de ${total} partes prontas</p>` : ""}
+    <a class="ini_botao" href="../planejador/">Abrir no Planejador</a></div>`;
+}
+function ini_blocoHoje() {
+  const titulo = `<h2 class="ini_titulo" style="margin-top:0">Hoje</h2>`;
+  if ([ini_dados.costura, ini_dados.tarefas, ini_dados.estudo].includes(null)) return `${titulo}<div class="ini_cartao ini_espera ini_suave">Carregando…</div>`;
+  const encomendas = ini_encomendas();
+  // Costura e estudo saem da lista, porque já aparecem nos seus próprios blocos.
+  // Se a Costura falhou (ou não tem encomenda), a hora combinada continua aparecendo aqui.
+  const minhas = ini_tarefasDe("hoje").filter(t => {
+    const especial = ini_ESPECIAIS[t.tarefa];
+    return !especial || (especial === "costura" && !encomendas.length);
+  });
+  // De outros dias: só tarefas comuns. Lazer que não aconteceu não vira cobrança (regra do Planejador)
+  const antigas = ini_tarefasDe("atrasada").filter(t => !ini_ESPECIAIS[t.tarefa] && t.categoria !== "lazer");
+  if (!encomendas.length && !minhas.length && antigas.length) minhas.push(antigas.shift());
+
+  const cartoes = [...encomendas.map((e, i) => ini_cartaoEncomenda(e, i === 0)),
+    ...minhas.map((t, i) => ini_cartaoTarefa(t, !encomendas.length && i === 0))];
+  const falhas = (ini_dados.costura === "falhou" ? ini_htmlFalha("Não consegui ler as encomendas da Costura agora.") : "")
+    + (ini_dados.tarefas === "falhou" ? ini_htmlFalha("Não consegui ler as tarefas do Planejador agora.") : "");
+  const vazio = !minhas.length && ini_dados.tarefas !== "falhou"
+    ? `<div class="ini_cartao"><p>${encomendas.length ? "Nenhuma outra tarefa combinada para hoje." : "Nada combinado para hoje."}</p>
+        <a class="ini_link" style="display:inline-flex;align-items:center" href="../planejador/">Montar o dia no Planejador</a></div>` : "";
+  const resto = antigas.length ? `<p class="ini_suave" style="margin:0 4px 10px">Mais ${antigas.length} de outros dias, no Planejador.</p>` : "";
+  return titulo + falhas + cartoes.join("") + vazio + resto;
+}
+
+/* ----- Estudo -----
+   Privado (Obi): só o nome e a quantidade. Os textos nem entram na página
+   antes do toque, e somem de novo quando você sai do app. */
+function ini_textoCartoes(n) { return n === 0 ? "nada para hoje" : n === 1 ? "1 cartão" : `${n} cartões`; }
+function ini_ehPrivado(e) { return e.privado !== false || e.estudo === "obi"; } // na dúvida, fica fechado
+function ini_blocoEstudo() {
+  const titulo = `<h2 class="ini_titulo">Revisar hoje</h2>`;
+  if (ini_dados.estudo === null) return "";
+  if (ini_dados.estudo === "falhou") return titulo + ini_htmlFalha("Não consegui ler o Estudo agora.");
+  const linhas = [...ini_lista("estudo")].sort((a, b) => ini_ehPrivado(a) - ini_ehPrivado(b)).map(e => {
+    const privado = ini_ehPrivado(e), aberto = !privado || ini_estado.revelado === e.estudo, hora = ini_horaEspecial(e.estudo);
+    const textos = aberto ? `${e.onde_parei ? `<p class="ini_suave">📍 Parei em: ${ini_esc(e.onde_parei)}</p>` : ""}
+      ${e.proximo_passo ? `<p class="ini_suave">👉 ${ini_esc(e.proximo_passo)}</p>` : ""}` : "";
+    const nome = !privado ? e.nome : e.estudo === "obi" ? "Obi" : "Estudo";
+    return `<div class="ini_estudo"><div class="ini_linha"><strong>${ini_esc(nome)}</strong>
+      <span>${ini_textoCartoes(Number(e.cartoes_hoje) || 0)}${hora ? ` · às ${hora}` : ""}</span></div>${textos}
+      ${privado && (e.onde_parei || e.proximo_passo) ? `<button class="ini_link" aria-expanded="${aberto}" onclick="ini_revelar('${ini_esc(e.estudo)}')">${aberto ? "Esconder" : "Mostrar onde parei"}</button>` : ""}</div>`;
+  }).join("");
+  return `${titulo}<div class="ini_cartao">${linhas || "<p>Nenhum estudo ainda.</p>"}</div>`;
+}
+function ini_revelar(estudo) { ini_estado.revelado = ini_estado.revelado === estudo ? "" : estudo; ini_desenhar("estudo"); }
+
+/* ----- Compras: só para ver ----- */
+const ini_URGENCIAS = { urgente: "Urgente", preciso: "Preciso", quero: "Quero" }; // nesta ordem
+const ini_LOJAS = { mercado: "Mercado", farmacia: "Farmácia", loja: "Loja ou internet", livro: "Livro" };
+const ini_COMPRAS_VISIVEIS = 5; // lista maior que isto começa encurtada
+function ini_blocoCompras() {
+  const titulo = `<h2 class="ini_titulo">Falta comprar</h2>`;
+  if (ini_dados.compras === null) return `${titulo}<div class="ini_cartao ini_suave">Carregando…</div>`;
+  const editar = `<a class="ini_botao ini_botao_contorno ini_botao_largo" href="${ini_ENDERECO_COMPRAS}">Editar lista</a>`;
+  if (ini_dados.compras === "falhou") return titulo + ini_htmlFalha("Não consegui ler as compras agora.") + editar;
+  const ordem = Object.keys(ini_URGENCIAS), lugar = c => (ordem.indexOf(c.urgencia) + 1) || 9;
+  const itens = [...ini_dados.compras].sort((a, b) => lugar(a) - lugar(b) || a.nome.localeCompare(b.nome, "pt-BR"));
+  if (!itens.length) return `${titulo}<div class="ini_cartao"><p>Nada para comprar.</p></div>${editar}`;
+  const sobra = itens.length - ini_COMPRAS_VISIVEIS, visiveis = ini_estado.comprasTodas || sobra <= 0 ? itens : itens.slice(0, ini_COMPRAS_VISIVEIS);
+  let grupo = "";
+  const linhas = visiveis.map(c => {
+    const nome = ini_URGENCIAS[c.urgencia] || "Outros";
+    const cabeca = nome === grupo ? "" : `<p class="ini_urgencia ${c.urgencia === "urgente" ? "ini_atrasada" : ""}">${nome} (${itens.filter(x => (ini_URGENCIAS[x.urgencia] || "Outros") === nome).length})</p>`;
+    grupo = nome;
+    return `${cabeca}<div class="ini_linha"><span>${ini_esc(c.nome)}</span><span class="ini_suave">${ini_LOJAS[c.tipo] || ""}</span></div>`;
+  }).join("");
+  const mais = sobra > 0 ? `<button class="ini_link" aria-expanded="${!!ini_estado.comprasTodas}" onclick="ini_estado.comprasTodas = !ini_estado.comprasTodas; ini_desenhar('compras')">${ini_estado.comprasTodas ? "Mostrar menos" : sobra === 1 ? "Ver mais 1" : `Ver mais ${sobra}`}</button>` : "";
+  return `${titulo}<div class="ini_cartao">${linhas}${mais}</div>${editar}`;
 }
 
 /* =========================================================
@@ -246,10 +459,13 @@ async function ini_entrar() {
   }
   ini_estado.mensagem = "";
   ini_ir("inicio");
+  ini_carregar();
 }
+function ini_esvaziar() { Object.assign(ini_dados, ini_VAZIO); ini_estado.revelado = ""; ini_estado.comprasTodas = false; }
 async function ini_sair() {
   // "local" = sai só neste aparelho (os outros continuam conectados)
   try { await ini_banco.auth.signOut({ scope: "local" }); } catch (e) { /* segue para a tela de entrar */ }
+  ini_esvaziar();
   ini_ir("login");
 }
 
@@ -275,6 +491,15 @@ function ini_conferirInternet() {
 window.addEventListener("online", ini_conferirInternet);
 window.addEventListener("offline", ini_conferirInternet);
 
+// Ao sair do app, o Obi volta a ficar fechado. Ao voltar, busca as novidades.
+document.addEventListener("visibilitychange", async () => {
+  if (ini_estado.tela !== "inicio") return;
+  if (document.visibilityState === "hidden") { ini_estado.revelado = ""; ini_desenhar("estudo"); return; }
+  const { data, error } = await ini_banco.auth.getSession();
+  if (!data.session && !error) { ini_esvaziar(); ini_ir("login"); return; } // saiu por outro sistema
+  ini_carregar();
+});
+
 /* =========================================================
    5. COMEÇAR
    ========================================================= */
@@ -285,13 +510,14 @@ async function ini_comecar() {
     ini_banco = window.supabase.createClient(ini_SUPABASE_URL, ini_SUPABASE_CHAVE);
     // Se você sair por outro sistema, o painel também volta para "Entrar"
     ini_banco.auth.onAuthStateChange(evento => {
-      if (evento === "SIGNED_OUT" && ini_estado.tela === "inicio") ini_ir("login");
+      if (evento === "SIGNED_OUT" && ini_estado.tela === "inicio") { ini_esvaziar(); ini_ir("login"); }
     });
     // Já existe um login guardado neste navegador (feito aqui ou em outro sistema)?
     const { data, error } = await ini_banco.auth.getSession();
     if (error && !data.session && !navigator.onLine) throw error;
     if (data.session) ini_estado.email = data.session.user.email || "";
     ini_ir(data.session ? "inicio" : "login");
+    if (data.session) ini_carregar();
   } catch (erro) {
     console.error("[ini] começar:", erro);
     ini_ir("erro");
